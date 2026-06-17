@@ -13,6 +13,8 @@
 
 🔄 **Automatic URL Transformation** - Converts X/Twitter URLs to Nitter instances
 
+🧩 **Optional Xquik Fallback** - Uses Xquik when Nitter instances fail and `XQUIK_API_KEY` is configured
+
 📊 **JSON API** - Returns structured tweet data in JSON format
 
 🚀 **MCP Server Support** - Compatible with Poke and other MCP clients
@@ -233,6 +235,8 @@ git push heroku main
 
 - `PORT` - Server port (default: 5001)
 - `NITTER_INSTANCE` - Nitter instance to use (default: nitter.poast.org)
+- `XQUIK_API_KEY` - Optional Xquik API key used as a fallback when Nitter fetches fail
+- `XQUIK_API_BASE_URL` - Optional Xquik base URL override (default: https://xquik.com)
 - `NODE_ENV` - Environment (development/production)
 
 ## Configuration
