@@ -18,6 +18,8 @@ const PORT = process.env.PORT || 5001;
 
 // Primary Nitter instance from environment, with fallback list
 const PRIMARY_NITTER_INSTANCE = process.env.NITTER_INSTANCE || 'nitter.poast.org';
+const XQUIK_API_KEY = process.env.XQUIK_API_KEY || '';
+const XQUIK_API_BASE_URL = (process.env.XQUIK_API_BASE_URL || 'https://xquik.com').replace(/\/+$/, '');
 
 // List of Nitter instances to try (in order of preference)
 const NITTER_INSTANCES = [
@@ -130,6 +132,84 @@ async function fetchFromInstance(nitterUrl) {
   return parseTweetContent(response.data);
 }
 
+function formatCount(value) {
+  if (value === undefined || value === null || value === '') {
+    return '0';
+  }
+
+  return String(value);
+}
+
+function getTweetAuthor(tweet) {
+  const author = tweet.author || {};
+
+  return {
+    name: author.name || tweet.author_name || '',
+    username: author.username || tweet.author_username || tweet.username || ''
+  };
+}
+
+function getTweetMedia(tweet) {
+  if (!Array.isArray(tweet.media)) {
+    return [];
+  }
+
+  return tweet.media
+    .map((item) => item?.url || item?.media_url || item?.media_url_https || item?.preview_image_url)
+    .filter(Boolean);
+}
+
+function mapXquikTweet(tweet) {
+  const author = getTweetAuthor(tweet);
+  const username = author.username
+    ? author.username.startsWith('@') ? author.username : `@${author.username}`
+    : '';
+
+  return {
+    text: tweet.text || '',
+    author: author.name || username,
+    username,
+    timestamp: tweet.created || tweet.created_at || '',
+    stats: {
+      replies: formatCount(tweet.reply_count),
+      retweets: formatCount(tweet.retweet_count),
+      likes: formatCount(tweet.like_count)
+    },
+    media: getTweetMedia(tweet),
+    hasContent: Boolean(tweet.text),
+    source: 'xquik',
+    url: tweet.url || ''
+  };
+}
+
+async function fetchFromXquik(originalUrl) {
+  if (!XQUIK_API_KEY) {
+    throw new Error('XQUIK_API_KEY is not configured');
+  }
+
+  const response = await axios.get(`${XQUIK_API_BASE_URL}/api/v1/x/tweets/search`, {
+    headers: {
+      Accept: 'application/json',
+      'x-api-key': XQUIK_API_KEY
+    },
+    params: {
+      q: originalUrl,
+      limit: 1
+    },
+    timeout: 10000,
+    maxRedirects: 5
+  });
+
+  const tweets = Array.isArray(response.data?.tweets) ? response.data.tweets : [];
+  const tweet = tweets[0] || response.data?.tweet;
+
+  if (!tweet) {
+    throw new Error('No tweet returned from Xquik');
+  }
+
+  return mapXquikTweet(tweet);
+}
+
 /**
  * Fetch tweet content from Nitter with fallback instances
  * @param {string} originalUrl - Original X/Twitter URL
@@ -156,6 +236,26 @@ async function fetchTweetContent(originalUrl) {
         : error.message;
       console.log(`Failed on ${instance}: ${errorMsg}`);
       errors.push({ instance, error: errorMsg });
+    }
+  }
+
+  if (XQUIK_API_KEY) {
+    try {
+      console.log('Trying Xquik fallback');
+      const content = await fetchFromXquik(originalUrl);
+
+      if (content.hasContent) {
+        console.log('Successfully fetched from Xquik');
+        return { ...content, nitterInstance: null, nitterUrl: null };
+      }
+
+      errors.push({ instance: 'xquik', error: 'No content found' });
+    } catch (error) {
+      const errorMsg = error.response?.status
+        ? `HTTP ${error.response.status}`
+        : error.message;
+      console.log(`Failed on Xquik: ${errorMsg}`);
+      errors.push({ instance: 'xquik', error: errorMsg });
     }
   }
 
