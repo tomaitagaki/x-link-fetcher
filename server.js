@@ -1,6 +1,6 @@
 const express = require('express');
 const axios = require('axios');
-const cheerio = require('cheerio');
+const { parse } = require('node-html-parser');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -67,28 +67,33 @@ function transformToNitter(url, instance = PRIMARY_NITTER_INSTANCE) {
  * @returns {object} - Parsed tweet data
  */
 function parseTweetContent(html) {
-  const $ = cheerio.load(html);
-  
-  // Extract tweet content
-  const tweetText = $('.tweet-content').first().text().trim();
-  const author = $('.fullname').first().text().trim();
-  const username = $('.username').first().text().trim();
-  const timestamp = $('.tweet-date a').first().attr('title') || '';
+  const root = parse(html);
+  // Cheerio's text() ignored line break elements and kept literal whitespace.
+  for (const br of root.querySelectorAll('br')) br.remove();
+
+  const tweetText = root.querySelector('.tweet-content')?.text.trim() || '';
+  const author = root.querySelector('.fullname')?.text.trim() || '';
+  const username = root.querySelector('.username')?.text.trim() || '';
+  const timestamp = root.querySelector('.tweet-date a')?.getAttribute('title') || '';
+
+  // Keep the original parent().text() behavior for repeated icons in a thread.
+  function count(selector) {
+    const parents = new Set(root.querySelectorAll(selector).map(icon => icon.parentNode));
+    return Array.from(parents, parent => parent.text).join('').trim() || '0';
+  }
+
   const stats = {
-    replies: $('.icon-comment').parent().text().trim() || '0',
-    retweets: $('.icon-retweet').parent().text().trim() || '0',
-    likes: $('.icon-heart').parent().text().trim() || '0'
+    replies: count('.icon-comment'),
+    retweets: count('.icon-retweet'),
+    likes: count('.icon-heart')
   };
-  
-  // Extract media URLs if present
+
   const mediaUrls = [];
-  $('.attachment.image img').each((i, elem) => {
-    const src = $(elem).attr('src');
-    if (src) {
-      mediaUrls.push(`https://${NITTER_INSTANCE}${src}`);
-    }
-  });
-  
+  for (const image of root.querySelectorAll('.attachment.image img')) {
+    const src = image.getAttribute('src');
+    if (src) mediaUrls.push(`https://${NITTER_INSTANCE}${src}`);
+  }
+
   return {
     text: tweetText,
     author: author,
