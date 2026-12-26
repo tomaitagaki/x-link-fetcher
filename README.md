@@ -5,7 +5,7 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)
+![Node.js](https://img.shields.io/badge/node-20.19.x%20%7C%7C%20%3E%3D22.12.0-brightgreen)
 
 ## Features
 
@@ -22,6 +22,8 @@
 ## Quick Start
 
 ### Installation
+
+Use Node.js 20.19 or later in the 20.x line, or Node.js 22.12 or newer.
 
 ```bash
 # Clone the repository
@@ -267,7 +269,7 @@ Or in your deployment platform's environment variables.
 
 2. **Content Fetching**: Makes HTTP requests to Nitter (no API needed)
 
-3. **HTML Parsing**: Extracts tweet data from HTML using cheerio
+3. **HTML Parsing**: Extracts tweet data from HTML using `node-html-parser`
 
 4. **JSON Response**: Returns structured data
 
@@ -395,7 +397,7 @@ This tool is for educational purposes. Be respectful of rate limits and terms of
 
 - [Nitter](https://github.com/zedeus/nitter) - Privacy-focused Twitter frontend
 - [Express](https://expressjs.com/) - Web framework
-- [Cheerio](https://cheerio.js.org/) - HTML parsing
+- [node-html-parser](https://github.com/taoqf/node-html-parser) - HTML parsing
 - MCP Protocol for inter-application communication
 
 ## Support
